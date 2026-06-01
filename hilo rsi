@@ -1,35 +1,57 @@
 //@version=6
 strategy("strategy RSI and MA5 HILO", overlay=true, fill_orders_on_standard_ohlc = true, initial_capital = 1600, margin_long = 10, margin_short = 10)
-//cek waktu
-input_session1 = input.session("0800-1000", title="Jam Operasional Pagi (WITA)") //isi rentang waktu
+
+// --- Cek Waktu ---
+input_session1 = input.session("0800-1000", title="Jam Operasional Pagi (WITA)")
 input_session2 = input.session("1900-2300", title="Jam Operasional Malam (WITA)")
-in_session1 = not na(time("1", input_session1, "Asia/Makassar")) //falidasi agar aman di TF berapapun tanpa error
+in_session1 = not na(time("1", input_session1, "Asia/Makassar"))
 in_session2 = not na(time("1", input_session2, "Asia/Makassar"))
-waktu_diizinkan = in_session1 or in_session2 //tampung kedalam global variabel
-//end of cek waktu
-// Indikator
+waktu_diizinkan = in_session1 or in_session2
+
+// --- Indikator ---
 atr14 = ta.atr(14)
 rsi14 = ta.rsi(close,14)
-ma5h = ta.wma(high,5)
-ma5l = ta.wma(low,5)
-ma20 = ta.ema(close,20)
+ma5h  = ta.wma(high,5)
+ma5l  = ta.wma(low,5)
+ma20  = ta.ema(close,20)
 
-// Plotting
+// --- Plotting ---
 plot(ma5h, color = color.green, style = plot.style_stepline)
 plot(ma5l, color = color.purple, style = plot.style_stepline)
 plot(ma20, color = color.blue)
 
-// Logika Entry conter trend
+// --- Logika Entry Counter Trend ---
 is_os = ta.crossover(rsi14, 20) and close > open and ma5l < close
 is_ob = ta.crossunder(rsi14, 80) and close < open and ma5h > close
 
-// Eksekusi Posisi Long
+// Eksekusi Posisi Long Counter Trend
 if waktu_diizinkan and is_os and strategy.position_size == 0
     strategy.entry("beli", strategy.long)
-    strategy.exit("keluar_beli", from_entry="beli", limit = close + (1+ atr14) , stop = low[1] - (3 * atr14))
+    strategy.exit("keluar_beli", from_entry="beli", limit = close + (1 + atr14), stop = low[1] - (3 * atr14))
 
-// Eksekusi Posisi Short
+// Eksekusi Posisi Short Counter Trend
 if waktu_diizinkan and is_ob and strategy.position_size == 0
     strategy.entry("jual", strategy.short)
     strategy.exit("keluar_jual", from_entry="jual", limit = close - (1 * atr14), stop = high[1] + (3 * atr14))
-// end Logika Entry conter trend
+
+// --- Logika Entry Follow Trend ---
+var float tembus_jual = na
+var float tembus_beli = na
+
+if is_ob
+    tembus_beli := high
+if is_os
+    tembus_jual := low
+
+lanjut_beli = ta.crossover(close, tembus_beli)
+lanjut_jual = ta.crossunder(close, tembus_jual)
+
+// Eksekusi Posisi Long Follow Trend (Ditambahkan filter waktu_diizinkan)
+if waktu_diizinkan and lanjut_beli and strategy.position_size == 0
+    strategy.entry("Beli_lanjut", strategy.long)
+    strategy.exit("keluar_beli_lanjut", from_entry="Beli_lanjut", limit = close + (1 + atr14), stop = low[1] - (3 * atr14))
+
+// Eksekusi Posisi Short Follow Trend (Perbaikan tanda minus pada limit dan filter waktu)
+if waktu_diizinkan and lanjut_jual and strategy.position_size == 0
+    strategy.entry("lanjut_jual", strategy.short)
+    strategy.exit("keluar_jual_lanjut", from_entry="lanjut_jual", limit = close - (1 + atr14), stop = high[1] + (3 * atr14))
