@@ -1,0 +1,74 @@
+//@version=6
+strategy("Power of 6 EMA", overlay=true, fill_orders_on_standard_ohlc = true)
+lot = input.float(0.01)
+//----------------------------------------
+atr14 = ta.atr(14)
+rsi = ta.rsi(close,14)
+ema1 = ta.ema(close,12)
+ema2 = ta.ema(close,24)
+ema3 = ta.ema(close,48)
+ema4 = ta.ema(close,60)
+ema5 = ta.ema(close,120)
+ema6 = ta.ema(close,240)
+put_sl = 3.5 * atr14
+put_tp = 4 * atr14
+// Tambahkan input ADX
+adxlen = 14
+thadx = 20 // Ambang batas tren (di atas 20 = tren kuat)
+[diPlus, diMinus, adx] = ta.dmi(adxlen, adxlen)
+// Masukkan ke syarat entry
+kondisi_tren = adx > thadx
+//------------------------------------
+// Menghitung persentase jarak antara EMA terjauh // Jarak harus lebih besar dari 1.5 kali ATR untuk memastikan EMA membuka (fanning out)
+ema_spread = math.abs(ema1 - ema6)
+filter_spread = ema_spread > (1 * atr14)
+//pemeriksa agar tidak ada open posisi ganda
+no_open_position = strategy.position_size == 0
+
+//up trend
+fase1 = ema1 > ema2 and ema2 > ema3 
+fase2 = ema4 > ema5 and ema5 > ema6
+fase3 = rsi > 60 and rsi < 75
+isbuycon = ta.crossunder(low,ema2)
+isbuyc = ta.crossunder(low,ema1)
+
+if (isbuycon or isbuyc) and fase1 and fase2 and fase3 and no_open_position and kondisi_tren and filter_spread
+    strategy.entry('beli', strategy.long, qty = lot)
+
+// Logika BEP untuk posisi Long (Beli)
+var float buy_stop_loss = na
+if strategy.position_size > 0 and strategy.openprofit >= (1.5 * atr14 * strategy.position_size)
+    buy_stop_loss := strategy.position_avg_price + (0.8 * atr14)
+else
+    buy_stop_loss := strategy.position_avg_price - put_sl
+
+if strategy.position_size > 0
+    strategy.exit('eb', from_entry = 'beli', limit = strategy.position_avg_price + put_tp, stop = buy_stop_loss)
+
+//down trend (reverse strategy)
+fase1_sell = ema1 < ema2 and ema2 < ema3
+fase2_sell = ema4 < ema5 and ema5 < ema6
+fase3_sell = rsi < 40 and rsi > 25
+issellcon = ta.crossover(high,ema2)
+issellc = ta.crossover(high,ema1)
+
+if (issellcon or issellc) and fase1_sell and fase2_sell and fase3_sell and no_open_position and kondisi_tren and filter_spread
+    strategy.entry('jual', strategy.short,qty = lot)
+
+// Logika BEP untuk posisi Short (Jual)
+var float sell_stop_loss = na
+if strategy.position_size < 0 and strategy.openprofit >= (1.5 * atr14 * math.abs(strategy.position_size))
+    sell_stop_loss := strategy.position_avg_price - (0.8 * atr14)
+else
+    sell_stop_loss := strategy.position_avg_price + put_sl
+
+if strategy.position_size < 0
+    strategy.exit('ej', from_entry = 'jual', limit = strategy.position_avg_price - put_tp, stop = sell_stop_loss)
+
+//ploting
+plot(ema1, color = color.green)
+plot(ema2, color = color.lime)
+plot(ema3, color = color.purple)
+plot(ema4, color = color.orange)
+plot(ema5, color = color.black)
+plot(ema6, color = color.blue)
