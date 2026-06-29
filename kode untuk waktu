@@ -1,0 +1,5 @@
+input_session1 = input.session("0900-1300", title="Jam Operasional Pagi (WITA)")
+input_session2 = input.session("1900-2300", title="Jam Operasional Malam (WITA)")
+
+in_session1 = not na(time("1", input_session1, "Asia/Makassar"))
+in_session2 = not na(time("1", input_session2, "Asia/Makassar"))
